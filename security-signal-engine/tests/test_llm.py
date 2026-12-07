@@ -174,6 +174,19 @@ class TestLLMIntelligenceLayer:
 
         assert enriched[0].next_test.startswith("Run a safe connectivity check")
 
+    def test_model_cannot_upgrade_static_evidence_to_proven(self, monkeypatch):
+        layer = LLMIntelligenceLayer(config=LLMConfig(enabled=False))
+        monkeypatch.setattr(layer.client, "generate_json", lambda prompt: {
+            "explanation": "A suspicious code path.",
+            "fix_suggestion": "Use a safe API.",
+            "business_impact": "Impact depends on reachability.",
+            "verification_status": "PROVEN",
+            "verification_evidence": "The model says this is proven.",
+        })
+        result = layer._llm_analyze(_make_scored_finding())
+        assert result is not None
+        assert result["verification_status"] == "UNCONFIRMED"
+
     def test_title_generation(self):
         """Generated titles should include vuln type and file."""
         finding = _make_scored_finding()
@@ -243,7 +256,7 @@ class TestLLMIntelligenceLayer:
             cwe_id="CWE-89",
         )
 
-        assert "realistic, and specific to this exact codebase" in prompt
-        assert "smallest safe code change" in prompt
-        assert "Avoid architecture rewrites" in prompt
-        assert "Avoid generic advice" in prompt
+        assert "Use only the supplied finding, code excerpt" in prompt
+        assert "smallest root-cause code change" in prompt
+        assert "Do not propose a broad redesign" in prompt
+        assert "Do not inflate severity" in prompt

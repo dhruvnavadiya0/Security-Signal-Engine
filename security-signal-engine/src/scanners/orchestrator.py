@@ -13,12 +13,14 @@ from __future__ import annotations
 import logging
 import subprocess
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 
 from src.models.schemas import RawFinding, ScanConfig
 from src.scanners.base import BaseScanner, ScannerError
 from src.scanners.semgrep import SemgrepScanner
 from src.scanners.url_scanner import URLScanner
+from src.scanners.openapi_analyzer import analyze_openapi_document, parse_openapi
 from src.scanners.plugin_manager import PluginManager
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,11 @@ def is_url_target(target: str) -> bool:
     """Check if the target is a URL (starts with http:// or https://)."""
     parsed = urlparse(target)
     return parsed.scheme in ("http", "https")
+
+
+def is_openapi_target(target: str) -> bool:
+    """Recognize a local OpenAPI/Swagger document as a first-class target."""
+    return target.lower().endswith((".json", ".yaml", ".yml")) and Path(target).is_file()
 
 
 class ScannerOrchestrator:
@@ -124,7 +131,26 @@ class ScannerOrchestrator:
         """
         if is_url_target(target):
             return self._run_url_scan(target)
+        if is_openapi_target(target):
+            return self._run_openapi_scan(target)
         return self._run_file_scan(target)
+
+    def _run_openapi_scan(self, target: str) -> list[RawFinding]:
+        """Analyze a local API contract without making network requests."""
+        path = Path(target)
+        try:
+            if path.stat().st_size > 2_000_000:
+                raise ScannerError("openapi-analyzer", "Specification exceeds the 2 MB scan limit")
+            document = parse_openapi(path.read_text(encoding="utf-8"), "application/yaml")
+            if document is None:
+                raise ScannerError("openapi-analyzer", "File is not a valid OpenAPI/Swagger JSON or YAML document")
+            return analyze_openapi_document(document, str(path.resolve()))
+        except UnicodeDecodeError as exc:
+            raise ScannerError("openapi-analyzer", "Specification must be UTF-8 text") from exc
+
+    @staticmethod
+    def _is_spec_file(target: str) -> bool:
+        return is_openapi_target(target)
 
     def _run_url_scan(self, target: str) -> list[RawFinding]:
         """Run the URL scanner against a web target."""
@@ -208,6 +234,8 @@ class ScannerOrchestrator:
             if "url-scanner" not in self.config.scanners_enabled:
                 return []
             return [self._url_scanner.name]
+        if is_openapi_target(target):
+            return ["openapi-analyzer"]
         return [scanner.name for scanner in self._scanners]
 
     def scanner_versions_for_target(self, target: str) -> dict[str, str]:
@@ -216,7 +244,9 @@ class ScannerOrchestrator:
         scanner_names = self.scanners_used_for_target(target)
 
         for scanner_name in scanner_names:
-            if scanner_name == "semgrep":
+            if scanner_name == "openapi-analyzer":
+                versions[scanner_name] = "builtin-1.0"
+            elif scanner_name == "semgrep":
                 versions[scanner_name] = self._semgrep_version()
             elif scanner_name == "url-scanner":
                 versions[scanner_name] = "builtin-1.0"

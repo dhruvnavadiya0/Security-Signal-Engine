@@ -1,0 +1,414 @@
+/* Obsidian inspired review canvas: graphite notes, quiet links, clear callouts. */
+.results-view {
+  margin: 16px -20px 54px;
+  padding: 23px 24px 27px;
+  border: 1px solid #38383b;
+  border-radius: 13px;
+  background: #202023;
+  color: #e4e4e7;
+  box-shadow: 0 18px 60px #11111418;
+}
+
+.results-top {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.results-view .back-link {
+  color: #a6a6ad;
+}
+
+.results-actions {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.results-view .button-outline {
+  flex: 0 0 auto;
+  border-color: #414146;
+  background: #27272a;
+  color: #c7c7cc;
+}
+
+.results-view .button-outline:hover,
+.results-view .button-outline.active {
+  border-color: #8775d5;
+  background: #302d3a;
+  color: #d8d0ff;
+}
+
+.results-view .button-outline.active {
+  box-shadow: inset 0 -2px #a190f4;
+}
+
+.results-view .pdf-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+
+.result-heading {
+  align-items: center;
+  padding: 18px 20px;
+  border: 1px solid #38383d;
+  border-radius: 10px;
+  background: #252528;
+}
+
+.result-heading .eyebrow,
+.result-heading .eyebrow.compact {
+  color: #9b8de2;
+}
+
+.result-heading h1 {
+  color: #eeedf1;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 27px;
+  font-weight: 620;
+  letter-spacing: -.035em;
+}
+
+.result-heading p {
+  color: #b4b3ba;
+  font-size: 12px;
+}
+
+.scan-stamp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d8d7dd;
+}
+
+.scan-stamp small {
+  color: #96959e;
+}
+
+.results-view .status-check {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #26382f;
+  color: #84c29c;
+}
+
+.metric-card {
+  border-color: #38383d;
+  border-radius: 9px;
+  background: #252528;
+}
+
+.metric-label {
+  color: #a5a4ac;
+}
+
+.metric-label svg {
+  color: #aa9af2;
+}
+
+.metric-card > b {
+  color: #e6e4eb;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 24px;
+  font-weight: 550;
+}
+
+.metric-emphasis > b {
+  color: #f0a07f;
+}
+
+.results-view .panel {
+  border-color: #39393e;
+  border-radius: 9px;
+  background-color: #252528;
+  color: #dedde3;
+}
+
+.results-view .panel-heading h2 {
+  color: #e6e4eb;
+  font-size: 14px;
+}
+
+.results-view .panel-heading small {
+  color: #9896a3;
+}
+
+.results-view .panel-icon {
+  color: #a190ef;
+}
+
+.distribution-panel {
+  background-image: radial-gradient(#ffffff0b .8px, transparent .8px) !important;
+  background-size: 17px 17px !important;
+  background-color: #252528 !important;
+}
+
+.severity-line,
+.severity-line > b {
+  color: #c4c2ca;
+}
+
+.severity-line > div {
+  background: #3a3a40;
+}
+
+.chart-foot {
+  border-color: #3b3b40;
+  color: #97969e;
+}
+
+.priority-item {
+  border-color: #3a3a40;
+  color: #dedde3;
+}
+
+.priority-copy b {
+  color: #ebe9f0;
+  font-size: 12px;
+}
+
+.priority-copy small {
+  color: #9f9da7;
+}
+
+.priority-fix {
+  color: #b7b5bf;
+}
+
+.priority-fix strong {
+  color: #9f91e7;
+}
+
+.priority-item > svg {
+  color: #a497eb;
+}
+
+.findings-toolbar > label {
+  color: #a7a5ae;
+}
+
+.findings-toolbar select {
+  border-color: #414147;
+  background: #202023;
+  color: #dedde3;
+}
+
+.finding-row {
+  border-color: #3a3a40;
+}
+
+.finding-title-row h3 {
+  color: #eceaf0;
+}
+
+.finding-badge,
+.verification-badge {
+  background: #34343a;
+  color: #c3c1ca;
+}
+
+.finding-badge.critical,
+.finding-badge.high {
+  background: #4a302f;
+  color: #ffb3a2;
+}
+
+.finding-badge.medium {
+  background: #463d2d;
+  color: #f0cf83;
+}
+
+.finding-main > p {
+  color: #bebdc5;
+}
+
+.finding-path code {
+  color: #a99af2;
+}
+
+.finding-path span {
+  border-color: #49494f;
+  color: #a5a3ad;
+}
+
+.impact-note {
+  background: #373229;
+  color: #e1d5b5;
+}
+
+.impact-note b {
+  color: #ddbd71;
+}
+
+.fix-note {
+  border-color: #3e5145;
+  border-left-color: #75b58b;
+  background: #29352e;
+  color: #dce9df;
+}
+
+.fix-note b {
+  color: #9dd2ab;
+}
+
+.fix-note p {
+  color: #d5e3d8;
+}
+
+.evidence-details {
+  border-color: #3a3a40;
+}
+
+.evidence-details summary {
+  color: #b8addf;
+}
+
+.evidence-grid > div {
+  background: #2d2d32;
+}
+
+.evidence-grid b,
+.coverage-gaps > b {
+  color: #a5a3ad;
+}
+
+.evidence-grid p {
+  color: #c4c2ca;
+}
+
+.coverage-intro,
+.coverage-gaps p {
+  color: #aaa8b1;
+}
+
+.coverage-item {
+  border-color: #3b3b40;
+  background: #29292d;
+}
+
+.coverage-item b {
+  color: #a99af2;
+}
+
+.coverage-item span,
+.coverage-gaps > div > span {
+  color: #d4d2da;
+}
+
+.coverage-item small {
+  color: #a19fa9;
+}
+
+.coverage-gaps {
+  border-color: #3b3b40;
+}
+
+.coverage-gaps > div {
+  border-color: #3b3b40;
+}
+
+.report-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.report-heading-row .panel-heading {
+  margin-bottom: 12px;
+}
+
+.report-subtitle {
+  color: #aaa8b1;
+}
+
+.pdf-viewer {
+  min-height: 720px;
+  border-color: #424248;
+  background: #2b2b30;
+}
+
+.pdf-placeholder {
+  min-height: 220px;
+  border-color: #48484f;
+  color: #b6b4bd;
+}
+
+.pdf-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #60433f;
+  border-radius: 8px;
+  background: #352a2a;
+  color: #f0a092;
+}
+
+.pdf-error b {
+  color: #ffd0c7;
+}
+
+.pdf-error p {
+  color: #d4b7b2;
+  font-size: 12px;
+}
+
+.pdf-error .button-outline {
+  margin-top: 8px;
+}
+
+.empty-note {
+  color: #b1afb8;
+}
+
+@media (max-width: 900px) {
+  .results-view {
+    margin-right: -8px;
+    margin-left: -8px;
+    padding: 18px;
+  }
+}
+
+@media (max-width: 620px) {
+  .results-view {
+    margin: 10px -8px 34px;
+    padding: 13px;
+  }
+
+  .results-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .results-actions {
+    width: 100%;
+    padding-bottom: 4px;
+  }
+
+  .results-view .result-heading {
+    padding: 15px;
+  }
+
+  .results-view .result-heading h1 {
+    font-size: 23px;
+  }
+
+  .report-heading-row {
+    flex-direction: column;
+  }
+
+  .pdf-viewer {
+    min-height: 540px;
+    height: 65vh;
+  }
+}

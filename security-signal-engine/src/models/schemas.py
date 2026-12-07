@@ -337,6 +337,24 @@ class EnrichedFinding(BaseModel):
     business_impact: str = Field(default="", description="Business risk explanation")
     attack_path: str = Field(default="", description="Evidence-backed attacker path")
     next_test: str = Field(default="", description="Next bounded authorized validation test")
+    # Verification & cross-check fields (from skills: every finding must be verifiable)
+    verification_status: str = Field(
+        default="UNCONFIRMED",
+        description="PROVEN (exploit validated), SUSPECTED (evidence suggestive), or UNCONFIRMED (static/pattern match only)",
+    )
+    verification_evidence: str = Field(
+        default="",
+        description="Exact PoC, test assertion, or response diff that supports the verification_status",
+    )
+    # OWASP Top 10:2025 mapping (from owasp-top-10-testing skill)
+    owasp_category: str = Field(
+        default="",
+        description="OWASP Top 10:2025 or API Security Top 10:2023 category (e.g. 'A05 Injection')",
+    )
+    owasp_coverage: str = Field(
+        default="",
+        description="Coverage confidence for this category: Strong, Partial, or Not testable",
+    )
     raw: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -352,6 +370,23 @@ class ScanSummary(BaseModel):
     high: int = 0
     medium: int = 0
     low: int = 0
+
+
+class CoverageGap(BaseModel):
+    """A category or area that was not fully assessed during the scan."""
+    category: str = Field(description="OWASP category or assessment area")
+    status: str = Field(description="NOT_TESTED, PARTIAL, or REQUIRES_MANUAL_REVIEW")
+    reason: str = Field(description="Why this could not be fully assessed")
+    recommendation: str = Field(default="", description="What would improve coverage")
+
+
+class OWASPCoverageSummary(BaseModel):
+    """Per-category coverage summary for OWASP Top 10:2025."""
+    category_id: str = Field(description="e.g. A01")
+    category_name: str = Field(description="e.g. Broken Access Control")
+    coverage: str = Field(description="Strong, Partial, or Not testable")
+    findings_count: int = Field(default=0, description="Number of findings mapped to this category")
+    notes: str = Field(default="", description="Coverage limitations for this category")
 
 
 class ScanReport(BaseModel):
@@ -372,3 +407,16 @@ class ScanReport(BaseModel):
     report_path: Optional[str] = Field(default=None, description="Path to generated PDF report")
     scanners_used: list[str] = Field(default_factory=list, description="Scanners used for this scan")
     scanner_versions: dict[str, str] = Field(default_factory=dict, description="Scanner tool versions")
+    # Coverage & honesty fields (from application-security-testing and owasp-top-10-testing skills)
+    coverage_gaps: list[CoverageGap] = Field(
+        default_factory=list,
+        description="Areas that were NOT fully tested — an empty result is not a clean bill of health",
+    )
+    owasp_coverage: list[OWASPCoverageSummary] = Field(
+        default_factory=list,
+        description="OWASP Top 10:2025 per-category coverage assessment",
+    )
+    scan_completeness: str = Field(
+        default="completed",
+        description="completed, stopped (budget exhausted), or partial",
+    )

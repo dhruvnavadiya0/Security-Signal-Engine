@@ -20,3 +20,36 @@ def test_openapi_parser_accepts_yaml_and_rejects_non_specs():
 
     assert document["openapi"] == "3.0.0"
     assert parse_openapi("title: ordinary document\n", "application/yaml") is None
+
+
+def test_orchestrator_accepts_local_openapi_spec(tmp_path):
+    from src.models.schemas import ScanConfig
+    from src.scanners.orchestrator import ScannerOrchestrator
+
+    spec = tmp_path / "openapi.yaml"
+    spec.write_text("""openapi: 3.0.0
+info: {title: Demo, version: '1'}
+paths:
+  /users:
+    post:
+      responses: {'200': {description: ok}}
+""", encoding="utf-8")
+
+    orchestrator = ScannerOrchestrator(ScanConfig(scanners_enabled=["semgrep"]))
+    findings = orchestrator.run(str(spec))
+
+    assert orchestrator.scanners_used_for_target(str(spec)) == ["openapi-analyzer"]
+    assert any(f.rule_id == "openapi-operation-missing-security" for f in findings)
+
+
+def test_openapi_target_rejects_oversized_and_invalid_specs(tmp_path):
+    import pytest
+    from src.models.schemas import ScanConfig
+    from src.scanners.base import ScannerError
+    from src.scanners.orchestrator import ScannerOrchestrator
+
+    spec = tmp_path / "openapi.json"
+    spec.write_text('{"title":"not OpenAPI"}', encoding="utf-8")
+    orchestrator = ScannerOrchestrator(ScanConfig(scanners_enabled=[]))
+    with pytest.raises(ScannerError, match="not a valid OpenAPI"):
+        orchestrator.run(str(spec))

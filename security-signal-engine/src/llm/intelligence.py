@@ -24,6 +24,7 @@ from src.llm.fallback import (
     get_fallback_analysis,
 )
 from src.llm.prompts import build_executive_summary_prompt, build_finding_prompt
+from src.scoring.owasp_mapper import map_finding_to_owasp
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +102,23 @@ class LLMIntelligenceLayer:
 
         enriched: list[EnrichedFinding] = []
         for finding, analysis in zip(findings, analyses):
+            # Apply OWASP Top 10:2025 runtime mapping (from owasp-top-10-testing skill).
+            # The LLM may also return an owasp_category; prefer its value if present
+            # since it has richer context, but always provide a deterministic fallback.
+            deterministic_owasp, deterministic_coverage = map_finding_to_owasp(
+                finding.vuln_type, finding.cwe_id
+            )
+            owasp_category = (
+                analysis.get("owasp_category", "").strip()
+                or deterministic_owasp
+            )
+            owasp_coverage = deterministic_coverage  # Always from the skill table
+
+            # Verification status: skills mandate every finding must carry
+            # PROVEN / SUSPECTED / UNCONFIRMED with supporting evidence.
+            verification_status = analysis.get("verification_status", "UNCONFIRMED")
+            verification_evidence = analysis.get("verification_evidence", "")
+
             enriched_finding = EnrichedFinding(
                 id=finding.id,
                 title=_generate_title(finding),
@@ -125,6 +143,10 @@ class LLMIntelligenceLayer:
                 business_impact=analysis.get("business_impact", ""),
                 attack_path=analysis.get("attack_path", ""),
                 next_test=analysis.get("next_test", ""),
+                verification_status=verification_status,
+                verification_evidence=verification_evidence,
+                owasp_category=owasp_category,
+                owasp_coverage=owasp_coverage,
                 raw=finding.raw,
             )
             enriched.append(enriched_finding)
@@ -159,6 +181,8 @@ class LLMIntelligenceLayer:
                 "business_impact": "No security conclusion can be made until the target is reachable and the assessment completes.",
                 "attack_path": "UNKNOWN: target connectivity failed before reconnaissance.",
                 "next_test": "Run a safe connectivity check against the authorized target and stop until it responds reliably.",
+                "verification_status": "UNCONFIRMED",
+                "verification_evidence": "Target could not be reached; no testing was performed.",
             }
 
         if self.llm_available and not self._llm_disabled_for_run:
@@ -174,12 +198,15 @@ class LLMIntelligenceLayer:
 
         # Keep the deterministic remediation in the structured finding so
         # JSON and SARIF consumers receive a useful fix without an LLM.
+        # Verification is UNCONFIRMED because no LLM or runtime validated it.
         return {
             "explanation": rule_based.get("explanation", ""),
             "fix_suggestion": rule_based_fix,
             "business_impact": rule_based.get("business_impact", ""),
             "attack_path": "UNKNOWN: deterministic fallback has no runtime proof.",
             "next_test": "Run one authorized, read-only validation test and stop if it changes state or exposes real data.",
+            "verification_status": "UNCONFIRMED",
+            "verification_evidence": "Static pattern match only; no runtime exploit validation performed.",
         }
 
     def _llm_analyze(
@@ -212,12 +239,30 @@ class LLMIntelligenceLayer:
             logger.warning("LLM output missing required fields: %s", result.keys())
             return None
 
+        verification_status = str(result.get("verification_status", "UNCONFIRMED")).upper()
+        if verification_status not in {"PROVEN", "SUSPECTED", "UNCONFIRMED"}:
+            verification_status = "UNCONFIRMED"
+        # Static enrichment cannot prove exploitability. Only preserve PROVEN
+        # when the scanner supplied an evidence-backed validation state.
+        scanner_proof = (
+            isinstance(finding.raw, dict)
+            and finding.raw.get("verification_status") == "PROVEN"
+            and bool(finding.raw.get("verification_evidence"))
+        )
+        if verification_status == "PROVEN" and not scanner_proof:
+            verification_status = "UNCONFIRMED"
+
         return {
             "explanation": str(result["explanation"]),
             "fix_suggestion": str(result["fix_suggestion"]),
             "business_impact": str(result["business_impact"]),
             "attack_path": str(result.get("attack_path", "UNKNOWN")),
             "next_test": str(result.get("next_test", "Use an authorized, read-only validation test.")),
+            # Verification & OWASP fields the LLM prompt already requests but
+            # were previously discarded — now extracted for cross-checkability.
+            "verification_status": verification_status,
+            "verification_evidence": str(result.get("verification_evidence", "Static finding context only; no verified runtime evidence was supplied.")),
+            "owasp_category": str(result.get("owasp_category", "")),
         }
 
     def _generate_executive_summary(
@@ -240,7 +285,10 @@ class LLMIntelligenceLayer:
                 if f.risk_category in (RiskCategory.CRITICAL, RiskCategory.HIGH)
             ][:5]
             top_text = "\n".join(
-                f"- [{f.risk_category.value}] {f.title}: {f.description[:100]}" for f in top
+                f"- [{f.risk_category.value}; {f.verification_status}] {f.title} "
+                f"({f.file}:{f.line_start}): {f.description[:180]} "
+                f"Business context: {f.business_impact[:180] or 'Not established from supplied evidence.'}"
+                for f in top
             ) or "No critical or high findings."
 
             prompt = build_executive_summary_prompt(

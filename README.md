@@ -1,225 +1,183 @@
-# 🛡️ Security Signal Engine
+# Security Signal Engine
 
-**Intelligent Cybersecurity Analysis & Prioritization Platform**
+A local-first application security review tool for source code and authorized web targets. The system maps project source files and imports, runs scanner checks, removes duplicate findings, ranks risk, and creates engineering recommendations plus a PDF report.
 
-Security Signal Engine sits on top of existing security tooling to dramatically reduce noise and surface only what actually matters. It aggregates scan outputs from multiple tools, normalizes them into a unified schema, deduplicates findings, and applies a dynamic risk-scoring engine. A local LLM then generates plain-language summaries, fix recommendations, and business-impact explanations.
+## What it does
 
-## ✨ Core Features
+- **Project architecture map:** reads supported source files on the API host, maps recognizable local import links, groups files into application areas, and surfaces a small set of explainable security-pattern review candidates. The heuristics are leads for review, not vulnerability findings.
+- **Scan controls:** select quick, standard, or deep scanning and choose whether to request LLM enrichment. Ollama fallback behavior remains available.
+- **Security scan:** runs the configured scanner pipeline, normalizes/deduplicates results, assigns risk categories, and optionally asks a local Ollama model to explain evidenced findings.
+- **Business-focused report:** describes plausible business consequences and remediation while distinguishing confirmed evidence from assumptions. The LLM cannot mark a static finding `PROVEN` unless a scanner supplied validation evidence.
+- **Review workflow:** compare severity counts, sort the next actions by risk, filter findings by severity, inspect attack path/verification evidence/safe next test, and review OWASP coverage plus assessment gaps.
+- **Operational status:** checks the API, Ollama model and Semgrep availability and refreshes the header every 15 seconds.
+- **Reports:** reviews severity distribution, file-level findings and an in-page PDF when report generation completes.
+- **Recent reviews:** return to reports created earlier in the current browser session.
+- **Fallback analysis:** scanner findings and deterministic remediation remain available without Ollama.
+- **API contract review:** scan local OpenAPI/Swagger JSON or YAML files without contacting a live service; schema signals are clearly treated as leads that need implementation-level validation.
+- **CI gate:** a GitHub Actions workflow runs the engine and Semgrep on pull requests, fails at the configured severity, and publishes SARIF.
 
-- **Intelligent Normalization** — Unified finding schema across all tools
-- **Smart Deduplication** — 60%+ noise reduction through rule-based clustering
-- **Context-Aware Risk Scoring** — Dynamic scoring based on code context, not just CVSS
-- **AI-Powered Explanations** — Local LLM generates detailed plain-English analysis
-- **Graceful Fallback** — Works fully without LLM using deterministic templates
-- **Beautiful Reports** — Color-coded CLI outputs and clean PDF reports
-- **JSON API** — FastAPI-powered REST endpoints with auto-generated docs
+## Requirements
 
----
+- Python 3.11+
+- Node.js 20.19+ or 22.12+ with npm
+- Optional: Semgrep (`python -m pip install semgrep`) for source scanning
+- Optional: [Ollama](https://ollama.com/download) for local LLM enrichment
 
-## 📐 Architecture
+## Install
 
-```
-Target Code → Scanner Orchestration → Normalization → Deduplication
-    → Risk Scoring → LLM Intelligence → Report Generation
-```
+Run these commands from the repository root. Create a new virtual environment; do not reuse a virtual environment copied from another computer or Windows account.
 
-| Stage | Component | Description |
-|-------|-----------|-------------|
-| 1 | Scanner Orchestration | Invoke scanners based on target, collect raw output |
-| 2 | Normalization | Unified schema, severity mapping |
-| 3 | Deduplication | Cluster duplicates, merge sources |
-| 4 | Risk Scoring | Context-aware dynamic scoring |
-| 5 | LLM Intelligence | AI explanations + fallback templates |
-| 6 | Report Generation | CLI, JSON, PDF output |
+### Windows PowerShell — backend
 
----
-
-## 🛠️ Security Scanners & Orchestration
-
-The engine is designed to seamlessly run and coordinate multiple security scanners. Here is a detailed breakdown of how the scanning infrastructure works:
-
-### 1. Scanner Orchestrator (`orchestrator.py`)
-Acts as the central command hub for the entire scanning process. When a scan is initiated, the orchestrator determines the target type (local file path or live URL) and automatically dispatches the appropriate scanning tools. It manages tool lifecycles, configuration loading, unified error handling, and scan timeouts. It provides a single, unified interface for all your security tools. 
-
-### 2. Semgrep Scanner (`semgrep.py`)
-Semgrep is our primary Static Application Security Testing (SAST) engine. It performs fast, pattern-based code analysis on local repositories. The engine automatically runs Semgrep against your codebase to find vulnerabilities like hardcoded secrets, injection flaws, insecure cryptographic practices, and bad configurations. 
-
-### 3. Built-in URL Scanner (`url_scanner.py`)
-Our built-in Dynamic Application Security Testing (DAST) scanner actively probes running web applications. It performs passive checks (like missing security headers, missing secure cookie flags, and SSL certificate issues) as well as active probes targeting sensitive paths (e.g., exposed `.env` or `.git` directories) and common vulnerabilities (SQLi, XSS, SSRF, IDOR).
-
----
-
-## 📋 Prerequisites
-
-### Required
-
-| Requirement | Version | Check Command |
-|-------------|---------|---------------|
-| **Python** | >= 3.11 | `python --version` |
-| **pip** | Latest | `python -m pip --version` |
-
-### Optional (for full functionality)
-
-| Requirement | Purpose | Install Guide |
-|-------------|---------|---------------|
-| **uv** / **Semgrep** | Fast dependencies / Static code analysis | `pip install uv semgrep` |
-| **Ollama** | Local LLM for AI analysis | [ollama.com/download](https://ollama.com/download) |
-| **Docker** | Containerized deployment | [docker.com](https://docker.com) |
-
----
-
-## 🚀 Installation & Quick Start
-
-### Option 1: Local Installation (Recommended for Development)
-
-```bash
-# 1. Navigate to the project directory
+```powershell
 cd security-signal-engine
-
-# 2. Install dependencies and local tools
-uv sync
-# Or using pip in dev mode: python -m pip install -e ".[dev]"
-
-# 3. Check local runtimes
-sse doctor
-
-# 4. Verify installation
-sse --version
+python -m venv .venv-local
+.\.venv-local\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
-### Option 2: Docker Installation
+If script activation is restricted, use the Python executable directly:
+
+```powershell
+.\.venv-local\Scripts\python.exe -m pip install --upgrade pip
+.\.venv-local\Scripts\python.exe -m pip install -e .
+```
+
+### macOS / Linux — backend
 
 ```bash
-# 1. Navigate to the docker directory
-cd security-signal-engine/docker
-
-# 2. Build and start all services
-docker compose up -d
-
-# 3. Check logs
-docker compose logs -f sse-api
-
-# 4. The API will be available at http://localhost:8000
+cd security-signal-engine
+python3 -m venv .venv-local
+source .venv-local/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
----
+### Frontend
 
-## 🤖 Setting Up the LLM (Optional)
-
-The LLM provides AI-powered plain-language explanations and fix suggestions. Without it, the system falls back to high-quality deterministic templates. The project uses Ollama instead of OpenAI services. 
-
-### 1. Install Ollama & Pull the Model
+Open a second terminal at the repository root:
 
 ```bash
-# macOS / Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# Pull default Llama model
-ollama pull llama3.1:8b
-
-# Pull specialist model for website pentest analysis
-ollama run xploiter/pentester:latest
+cd frontend
+npm ci
 ```
 
-### 2. Verify
-Ollama should be running on port 11434 (`http://127.0.0.1:11434`). URL scans automatically route LLM enrichment to `xploiter/pentester:latest`.
+## Start the app
 
----
+Start the backend in terminal 1, from `security-signal-engine/`:
 
-## 🔍 Running a Scan
+```powershell
+.\.venv-local\Scripts\python.exe -m src.cli server --host 127.0.0.1 --port 8000
+```
 
-### CLI Scan (Most Common)
+On macOS / Linux, activate `.venv-local` and run:
 
 ```bash
-# Run a static code scan (uses Semgrep)
-sse scan --path ./your-project
-
-# Run a dynamic web scan (uses URL Scanner)
-sse scan --url "https://your-website.com"
-
-# Combined source and runtime assessment (SARIF output)
-sse scan --url "https://staging.example.com" --output sarif --output-file findings.sarif
-
-# JSON output (for programmatic use)
-sse scan --path ./your-project --output json --output-file report.json
-
-# CI/CD mode: fail if critical findings exist (Quiet mode for CI/CD)
-sse scan --path ./your-project --fail-on critical --quiet
-
-# Disable LLM (faster, uses rule-based templates)
-sse scan --path ./your-project --no-llm
+python -m src.cli server --host 127.0.0.1 --port 8000
 ```
 
-### API Scan
+Start the frontend in terminal 2:
 
 ```bash
-# 1. Start the API server
-sse server
-
-# 2. Trigger a scan via API (in another terminal)
-curl -X POST http://localhost:8000/api/v1/scan \
-  -H "Content-Type: application/json" \
-  -d '{"target": "/path/to/your/project"}'
-
-# 3. Retrieve a previous scan
-curl http://localhost:8000/api/v1/scan/{scan_id}
+cd frontend
+npm run dev
 ```
 
----
+Open **http://localhost:5173**. Keep both terminals open. Press `Ctrl+C` in each to stop the services.
 
-## ⚙️ Configuration
+- API health: http://localhost:8000/api/v1/health
+- API documentation: http://localhost:8000/api/v1/docs
+- The Vite development server proxies `/api` requests to port `8000`.
 
-Create `sse_config.yaml` in your project root (or use `--config` flag) or set environment variables with the `SSE_` prefix (e.g. `SSE_LLM__ENABLED=false`):
+## Use the workspace
 
-```yaml
-# Which scanners to run
-scanners_enabled:
-  - semgrep
-  - url-scanner
+1. Enter a local project directory path that the backend process can read, or upload a ZIP archive.
+2. Choose **Map project structure** to see files, detected local imports, code areas, and heuristic review candidates.
+3. Choose **Run security scan** to run the configured scanner pipeline. For a website, enter an authorized `https://` or `http://` URL; source architecture mapping applies only to local project files.
+4. Review severity counts, file paths, verification labels, business context and remediation. Static matches are not proof of exploitability.
+5. Review or open the PDF when background generation completes.
 
-# Semgrep settings
-semgrep:
-  config: "auto"          # "auto" auto-detects from project type
-  timeout: 120            # Max seconds per scan
+Only assess source code and websites you own or have permission to test. Live scans send requests to their target. Local source files are read by the backend on the machine where the API is running. ZIP uploads are extracted to `security-signal-engine/.sse/workspaces/`.
 
-# URL Scanner settings
-url_scanner:
-  timeout: 15
-  max_requests_per_scan: 200
+## Optional services
 
-# LLM settings
-llm:
-  provider: "ollama"
-  model: "llama3.1:8b"
-  enabled: true           # Set false to skip LLM enrichment
-  base_url: "http://localhost:11434"
+### Ollama
 
-pentest_model: "xploiter/pentester:latest"
+Install Ollama, start its local service, then pull the default model:
 
-# Output defaults
-output_format: "cli"
-fail_on: null             # "critical", "medium", or "low"
-```
-
----
-
-## 🔧 Troubleshooting
-
-### "Semgrep is not installed"
 ```bash
-pip install semgrep
+ollama pull llama3.1
 ```
 
-### "Ollama not available"
-The system works without Ollama — it falls back to rule-based templates. To install: visit [ollama.com/download](https://ollama.com/download)
+The default API is `http://127.0.0.1:11434`. The frontend shows when Ollama is unavailable; analysis falls back to deterministic recommendations. To override the model service before starting the API, set `SSE_LLM__BASE_URL` and other `SSE_` settings in the backend environment.
 
-### Slow scans on large codebases
-Increase timeout in config (`semgrep.timeout: 300`) or use specific rulesets instead of "auto" (`semgrep.config: "p/python"`).
+### Semgrep
 
-### Import errors
-Make sure you installed in editable mode: `pip install -e ".[dev]"` or ran `uv sync`.
+Install Semgrep inside the same Python environment as the API:
 
----
+```bash
+python -m pip install semgrep
+semgrep --version
+```
 
-## 📄 License
-MIT
+The API status reports it when available. The project also includes built-in URL checks.
+
+## Configuration and commands
+
+Backend settings can be supplied with the `SSE_` environment prefix; nested names use double underscores. For example, PowerShell can disable LLM enrichment with `$env:SSE_LLM__ENABLED="false"` before starting the API.
+
+CLI scans from `security-signal-engine/`:
+
+```bash
+sse scan --path ./path-to-project
+sse scan --url https://your-authorized-site.example
+sse scan --path ./path-to-project --output json --output-file report.json
+sse scan --path ./path-to-project --no-llm
+sse scan --path ./openapi.yaml --output json --output-file api-review.json
+```
+
+The local OpenAPI analyzer checks declared operation security and global security schemes. It does not prove authorization behavior; BOLA/IDOR validation requires authorized accounts against a staging target.
+
+Build and preview the frontend:
+
+```bash
+cd frontend
+npm run build
+npm run preview
+```
+
+For a separately hosted API, set `VITE_API_URL` before building, or route `/api` to the backend at your hosting layer.
+
+## Verify changes
+
+```bash
+# Frontend build and UI tests
+cd frontend
+npm run build
+npm test
+
+# API and LLM prompt tests
+cd ../security-signal-engine
+python -m pytest tests/test_api.py tests/test_llm.py -q
+```
+
+## Troubleshooting
+
+- **Backend offline:** check terminal output and open `http://localhost:8000/api/v1/health` directly. Ensure port 8000 is free.
+- **Frontend can't connect:** start the API and Vite server; check the proxy target in `frontend/vite.config.ts`.
+- **Path is rejected:** use an existing directory readable by the backend, or upload a ZIP.
+- **LLM unavailable:** start Ollama and confirm the model is installed. The scan remains usable in fallback mode.
+- **Architecture map has few relationships:** maps are static and best-effort; dynamic imports, generated modules, and runtime routing may not be resolvable from source imports.
+- **No review candidates:** pattern coverage is intentionally narrow. Run the full scanner pipeline; an empty candidate list is not a security guarantee.
+- **PDF preview is preparing:** report generation runs after scan completion; wait briefly and inspect API logs if it does not become available.
+
+## Repository layout
+
+```text
+frontend/                 React + TypeScript application
+security-signal-engine/   FastAPI backend, CLI and scan pipeline
+security-signal-engine/src/scanners/architecture.py  source map analysis
+security-signal-engine/src/llm/prompts.py            finding/summary prompts
+reports/                  generated sample reports
+```

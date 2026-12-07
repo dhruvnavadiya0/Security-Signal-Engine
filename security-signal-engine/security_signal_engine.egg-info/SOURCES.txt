@@ -38,6 +38,7 @@ src/runtime/__init__.py
 src/runtime/sandbox.py
 src/scanners/__init__.py
 src/scanners/adaptive_rate_limiter.py
+src/scanners/architecture.py
 src/scanners/base.py
 src/scanners/false_positive_filter.py
 src/scanners/oast_detector.py
@@ -51,6 +52,7 @@ src/scanners/traffic_store.py
 src/scanners/url_scanner.py
 src/scoring/__init__.py
 src/scoring/engine.py
+src/scoring/owasp_mapper.py
 tests/test_agent_coordinator.py
 tests/test_api.py
 tests/test_benchmark.py

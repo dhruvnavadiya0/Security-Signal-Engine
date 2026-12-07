@@ -12,9 +12,7 @@ PDFs are saved to ./reports/ with format: scan_{scan_id}_{YYYYMMDD_HHMMSS}.pdf
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from datetime import datetime
 from pathlib import Path
 
@@ -156,7 +154,7 @@ def generate_pdf_report(report: ScanReport, output_path: str | None = None) -> s
         story.append(Spacer(1, 6 * mm))
 
         for i, finding in enumerate(sorted_findings):
-            story.extend(_build_finding_card(finding, i + 1, styles))
+            story.extend(_build_finding_card(finding, i + 1, styles, report.target))
             story.append(Spacer(1, 8 * mm))
 
         story.append(PageBreak())
@@ -166,13 +164,42 @@ def generate_pdf_report(report: ScanReport, output_path: str | None = None) -> s
 
     # Build PDF
     try:
-        doc.build(story)
+        doc.build(story, onFirstPage=_draw_page_footer, onLaterPages=_draw_page_footer)
         logger.info("PDF report generated: %s", filepath)
     except Exception as e:
         logger.error("PDF generation failed: %s", e)
         raise
 
     return str(filepath)
+
+
+def _draw_page_footer(canvas, doc) -> None:
+    """Add a restrained report footer and page number to every page."""
+    canvas.saveState()
+    canvas.setStrokeColor(colors.HexColor("#D9DED8"))
+    canvas.setLineWidth(0.5)
+    canvas.line(20 * mm, 15 * mm, A4[0] - 20 * mm, 15 * mm)
+    canvas.setFillColor(colors.HexColor("#69736B"))
+    canvas.setFont("Helvetica", 8)
+    canvas.drawString(20 * mm, 10 * mm, "Security Signal Engine - Evidence-led review")
+    canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"{doc.page}")
+    canvas.restoreState()
+
+
+def _display_file_path(filename: str, target: str) -> str:
+    """Show paths relative to the scanned project instead of long machine paths."""
+    candidate = Path(filename)
+    if not candidate.is_absolute():
+        return candidate.as_posix()
+    try:
+        return candidate.resolve().relative_to(Path(target).resolve()).as_posix()
+    except (OSError, ValueError):
+        return candidate.name
+
+
+def _display_target(target: str) -> str:
+    """Keep host-specific absolute paths out of portable reports."""
+    return Path(target.rstrip("/\\")).name or target
 
 
 def _with_line_numbers(snippet: str, start_line: int) -> str:
@@ -300,7 +327,7 @@ def _build_cover_page(report: ScanReport, styles: dict) -> list:
     elements.append(Spacer(1, 10 * mm))
 
     # Target
-    target_display = _escape(report.target)
+    target_display = _escape(_display_target(report.target))
     elements.append(
         Paragraph(f"Target: {target_display}", styles["subtitle"])
     )
@@ -370,7 +397,9 @@ def _build_executive_summary(report: ScanReport, styles: dict) -> list:
     elements.append(Spacer(1, 4 * mm))
 
     if report.executive_summary:
-        summary_text = _escape(report.executive_summary)
+        summary_text = _escape(
+            report.executive_summary.replace(report.target, _display_target(report.target))
+        )
         elements.append(Paragraph(summary_text, styles["body"]))
     else:
         elements.append(
@@ -417,7 +446,7 @@ def _build_executive_summary(report: ScanReport, styles: dict) -> list:
 # ── Finding Cards ──────────────────────────────────────────
 
 def _build_finding_card(
-    finding: EnrichedFinding, index: int, styles: dict
+    finding: EnrichedFinding, index: int, styles: dict, target: str = ""
 ) -> list:
     """Build a single finding card section."""
     elements = []
@@ -427,24 +456,31 @@ def _build_finding_card(
     bg_color = RISK_BG_COLORS.get(cat, colors.HexColor("#F3F4F6"))
 
     # Finding header with badge
+    display_file = _display_file_path(finding.file, target) if target else Path(finding.file).name
+    title_text = finding.title or finding.vuln_type.replace("_", " ")
+    if finding.file:
+        title_text = title_text.replace(finding.file, display_file)
     header_text = (
         f'<font color="{color.hexval()}">[{cat.value}]</font> '
-        f"#{index}: {_escape(finding.title)}"
+        f"#{index}: {_escape(title_text[:180])}"
     )
     elements.append(Paragraph(header_text, styles["finding_title"]))
 
     # Metadata table
     meta_rows = [
-        ["Risk Score", f"{finding.risk_score:.4f}"],
-        ["Affected Location", f"{_escape(finding.file)}:{finding.line_start}"],
-        ["Vulnerability Type", _escape(finding.vuln_type)],
+        ["Risk Score", f"{finding.risk_score:.2f}"],
+        ["Affected Location", f"{display_file}:{finding.line_start}"],
+        ["Vulnerability Type", finding.vuln_type.replace("_", " ")],
     ]
     if finding.cwe_id:
-        meta_rows.append(["CWE ID", _escape(finding.cwe_id)])
+        meta_rows.append(["CWE ID", finding.cwe_id])
     if finding.sources:
         meta_rows.append(["Detected By", ", ".join(finding.sources)])
 
-    meta_table = Table(meta_rows, colWidths=[40 * mm, 120 * mm])
+    meta_table = Table(
+        [[Paragraph(_escape(row[0]), styles["label"]), Paragraph(_escape(row[1]), styles["body_small"])] for row in meta_rows],
+        colWidths=[40 * mm, 120 * mm],
+    )
     meta_table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
@@ -516,7 +552,7 @@ def _build_finding_card(
 # ── Appendix ────────────────────────────────────────────────
 
 def _build_appendix(report: ScanReport, styles: dict) -> list:
-    """Build the appendix section with metadata and raw data."""
+    """Build a concise appendix with scan metadata and assessment coverage."""
     elements = []
 
     elements.append(Paragraph("Appendix", styles["heading1"]))
@@ -555,7 +591,10 @@ def _build_appendix(report: ScanReport, styles: dict) -> list:
             ) if report.scanner_versions else "unknown",
         ],
     ]
-    meta_table = Table(meta_rows, colWidths=[40 * mm, 120 * mm])
+    meta_table = Table(
+        [[Paragraph(_escape(label), styles["label"]), Paragraph(value if label == "Target" else _escape(value), styles["body_small"])] for label, value in meta_rows],
+        colWidths=[40 * mm, 120 * mm],
+    )
     meta_table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
@@ -567,22 +606,22 @@ def _build_appendix(report: ScanReport, styles: dict) -> list:
     elements.append(meta_table)
     elements.append(Spacer(1, 6 * mm))
 
-    # Full JSON findings dump (formatted)
-    elements.append(Paragraph("Raw Findings Data (JSON)", styles["heading2"]))
-    try:
-        json_data = report.model_dump(mode="json")
-        # Only include findings array to keep appendix manageable
-        findings_json = json.dumps(
-            json_data.get("findings", []),
-            indent=2,
-            default=str,
-        )
-        elements.append(
-            Preformatted(findings_json, styles["code"])
-        )
-    except Exception as e:
-        elements.append(
-            Paragraph(f"Error serializing findings: {_escape(str(e))}", styles["body"])
-        )
+    if report.owasp_coverage:
+        elements.append(Paragraph("Assessment Coverage", styles["heading2"]))
+        for item in report.owasp_coverage:
+            coverage = (
+                f"<b>{_escape(item.category_id)} {_escape(item.category_name)}</b> - "
+                f"{_escape(item.coverage)}; {item.findings_count} finding(s). "
+                f"{_escape(item.notes)}"
+            )
+            elements.append(Paragraph(coverage, styles["body"]))
+    if report.coverage_gaps:
+        elements.append(Paragraph("Open Coverage Gaps", styles["heading2"]))
+        for gap in report.coverage_gaps:
+            elements.append(Paragraph(
+                f"<b>{_escape(gap.category)}</b> ({_escape(gap.status)}): "
+                f"{_escape(gap.reason)} Recommended next step: {_escape(gap.recommendation)}",
+                styles["body"],
+            ))
 
     return elements

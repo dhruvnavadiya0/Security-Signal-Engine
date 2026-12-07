@@ -1,360 +1,88 @@
-# 🛡️ How to Run — Security Signal Engine
+# How to Run Security Signal Engine
 
-Complete guide to installing, configuring, and running the Security Signal Engine.
+Follow these steps on Windows. Keep the project folder on your computer.
 
----
+## 1. Install what you need
 
-## 📋 Prerequisites
+Install:
 
-### Required
+- Python 3.11 or newer
+- Node.js 20.19 or newer (or 22.12 or newer)
 
-| Requirement | Version | Check Command |
-|-------------|---------|---------------|
-| **Python** | >= 3.11 | `python --version` |
-| **pip** | Latest | `python -m pip --version` |
+To check they are installed, open PowerShell and run:
 
-### Optional (for full functionality)
+```powershell
+python --version
+node --version
+npm --version
+```
 
-| Requirement | Purpose | Install Guide |
-|-------------|---------|---------------|
-| **Semgrep** | Static code analysis | `pip install semgrep` |
-| **Ollama** | Local LLM for AI analysis | [ollama.com/download](https://ollama.com/download) |
-| **Docker** | Containerized deployment | [docker.com](https://docker.com) |
+## 2. Set up the backend globally
 
----
+In PowerShell, go to the project folder. For example:
 
-## 🚀 Installation
+```powershell
+cd "$HOME\Desktop\Security Signal Engine - Copy"
+```
 
-### Option 1: Local Installation (Recommended for Development)
+Then install the backend into your regular Python installation:
 
-```bash
-# 1. Navigate to the project directory
+```powershell
 cd security-signal-engine
-
-# 2. Install in development mode with all dependencies
-python -m pip install -e ".[dev]"
-
-# 3. Verify installation
-sse --version
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
-### Option 2: Docker Installation
+## 3. Set up the frontend
 
-```bash
-# 1. Navigate to the docker directory
-cd security-signal-engine/docker
+Open a **second** PowerShell window. Go to the project folder, then install the frontend:
 
-# 2. Build and start all services
-docker compose up -d
-
-# 3. The API will be available at http://localhost:8000
-# 4. API docs at http://localhost:8000/api/v1/docs
+```powershell
+cd "$HOME\Desktop\Security Signal Engine - Copy\frontend"
+npm ci
 ```
 
----
+You only need to do steps 2 and 3 once for this computer. Keep both PowerShell windows open for the next step.
 
-## 🔍 Running a Scan
+## 4. Start the app
 
-### CLI Scan (Most Common)
+In the **first** PowerShell window, start the backend:
 
-```bash
-# Basic scan with CLI output (human-readable, color-coded)
-sse scan --path /path/to/your/project
-
-# JSON output (for programmatic use)
-sse scan --path /path/to/your/project --output json
-
-# Save JSON report to file
-sse scan --path /path/to/your/project --output json --output-file report.json
-
-# CI/CD mode: fail if critical findings exist
-sse scan --path /path/to/your/project --fail-on critical
-
-# Quiet mode for CI/CD (only errors + exit code)
-sse scan --path /path/to/your/project --fail-on critical --quiet
-
-# Disable LLM (faster, uses rule-based templates)
-sse scan --path /path/to/your/project --no-llm
-
-# Verbose logging
-sse scan --path /path/to/your/project -v
-
-# Custom config file
-sse scan --path /path/to/your/project --config my_config.yaml
+```powershell
+cd "$HOME\Desktop\Security Signal Engine - Copy\security-signal-engine"
+python -m src.cli server --host 127.0.0.1 --port 8000
 ```
 
-### API Scan
+In the **second** PowerShell window, start the frontend:
 
-```bash
-# 1. Start the API server
-sse server
-
-# 2. Trigger a scan via API (in another terminal)
-curl -X POST http://localhost:8000/api/v1/scan \
-  -H "Content-Type: application/json" \
-  -d '{"target": "/path/to/your/project"}'
-
-# 3. Check health
-curl http://localhost:8000/api/v1/health
-
-# 4. Retrieve a previous scan
-curl http://localhost:8000/api/v1/scan/{scan_id}
-
-# 5. Interactive API docs
-# Open in browser: http://localhost:8000/api/v1/docs
+```powershell
+cd "$HOME\Desktop\Security Signal Engine - Copy\frontend"
+npm run dev
 ```
 
----
+Open this address in your browser:
 
-## ⚙️ Configuration
+**http://localhost:5173**
 
-### Configuration File
+## 5. Use the app
 
-Create `sse_config.yaml` in your project root (or use `--config` flag):
+1. Enter a project folder path, or upload a ZIP file.
+2. Select **Map project structure** to view the project map.
+3. Select **Run security scan** to scan the project.
+4. Review the results and generated report.
 
-```yaml
-# Which scanners to run
-scanners_enabled:
-  - semgrep
+For a website scan, enter a website URL only if you own it or have permission to test it.
 
-# Semgrep settings
-semgrep:
-  config: "auto"          # "auto" auto-detects from project type
-  timeout: 120            # Max seconds per scan
-  extra_args: []          # Additional Semgrep CLI args
+## 6. Stop the app
 
-# LLM settings
-llm:
-  model: "llama3.1:8b"
-  base_url: "http://localhost:11434"
-  temperature: 0.2
-  max_tokens: 500
-  enabled: true           # Set false to skip LLM enrichment
+In each PowerShell window, press **Ctrl+C**.
 
-# Output defaults
-output_format: "cli"
-fail_on: null             # "critical", "medium", or "low"
-```
+## Optional tools
 
-### Environment Variables
+The app can run without these tools. Install Semgrep for extra source code checks. Install and run Ollama with the model `llama3.1` for local AI explanations. Without Ollama, the app uses its built-in fallback explanations.
 
-All settings can also be set via environment variables with the `SSE_` prefix:
+## Troubleshooting
 
-```bash
-export SSE_LLM__ENABLED=false
-export SSE_LLM__BASE_URL=http://my-ollama:11434
-export SSE_SEMGREP__TIMEOUT=300
-```
-
----
-
-## 🤖 Setting Up the LLM (Optional)
-
-The LLM provides AI-powered plain-language explanations and fix suggestions.
-Without it, the system falls back to high-quality deterministic templates.
-
-### Install Ollama
-
-```bash
-# macOS / Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
-# Windows
-# Download from: https://ollama.com/download
-```
-
-### Pull the Model
-
-```bash
-ollama pull llama3.1:8b
-```
-
-### Verify
-
-```bash
-# Ollama should be running on port 11434
-curl http://localhost:11434/api/tags
-```
-
-### Docker (Alternative)
-
-```bash
-cd docker
-docker compose up ollama -d
-docker compose exec ollama ollama pull llama3.1:8b
-```
-
----
-
-## 🔬 Installing Semgrep
-
-Semgrep is the primary static analysis scanner used by SSE.
-
-```bash
-# Install via pip
-pip install semgrep
-
-# Verify
-semgrep --version
-```
-
----
-
-## 🧪 Running Tests
-
-```bash
-# Install dev dependencies
-python -m pip install -e ".[dev]"
-
-# Run all tests
-pytest tests/ -v
-
-# Run with coverage
-pytest tests/ -v --cov=src --cov-report=term-missing
-
-# Run specific test file
-pytest tests/test_scoring.py -v
-
-# Run specific test class
-pytest tests/test_pipeline.py::TestPipelineEndToEnd -v
-```
-
----
-
-## 🐳 Docker Usage
-
-### Full Stack (API + Ollama)
-
-```bash
-cd docker
-
-# Start everything
-docker compose up -d
-
-# Check logs
-docker compose logs -f sse-api
-
-# Pull LLM model (first time only)
-docker compose exec ollama ollama pull llama3.1:8b
-
-# Stop
-docker compose down
-```
-
-### API Only (no LLM)
-
-```bash
-cd docker
-
-# Start just the API
-docker compose up sse-api -d
-
-# Disable LLM via environment
-SSE_LLM__ENABLED=false docker compose up sse-api -d
-```
-
----
-
-## 🔄 CI/CD Integration
-
-### GitHub Actions Example
-
-```yaml
-- name: Security Scan
-  run: |
-    pip install -e .
-    sse scan --path . --fail-on critical --quiet --no-llm
-```
-
-### GitLab CI Example
-
-```yaml
-security-scan:
-  script:
-    - pip install -e .
-    - sse scan --path . --output json --output-file security_report.json --fail-on critical --no-llm
-  artifacts:
-    paths:
-      - security_report.json
-```
-
-### Exit Codes
-
-| Code | Meaning |
-|------|---------|
-| 0 | Scan completed, no findings above threshold |
-| 1 | Findings at or above `--fail-on` threshold detected |
-
----
-
-## 🔧 Troubleshooting
-
-### "Semgrep is not installed"
-
-```bash
-pip install semgrep
-```
-
-### "Ollama not available"
-
-The system works without Ollama — it falls back to rule-based templates.
-To install: visit [ollama.com/download](https://ollama.com/download)
-
-### "No scanners available"
-
-At least one scanner must be installed. For MVP:
-```bash
-pip install semgrep
-```
-
-### Slow scans on large codebases
-
-```yaml
-# Increase timeout in config
-semgrep:
-  timeout: 300
-
-# Or use specific rulesets instead of "auto"
-semgrep:
-  config: "p/python"
-```
-
-### Import errors
-
-Make sure you installed in editable mode:
-```bash
-pip install -e ".[dev]"
-```
-
----
-
-## 📊 Understanding the Output
-
-### Risk Categories
-
-| Category | Score Range | Action |
-|----------|-----------|--------|
-| 🔴 CRITICAL | 0.75 – 1.0 | Fix immediately. Block deploy. |
-| 🟡 MEDIUM | 0.40 – 0.74 | Fix in current sprint. |
-| ⚪ LOW | 0.00 – 0.39 | Track in backlog. |
-
-### Risk Score Formula
-
-```
-Risk Score = (Base Severity × 0.4)
-           + (Context Multiplier × 0.3)
-           + (Vuln Type Weight × 0.2)
-           + (Multi-Tool Bonus × 0.1)
-
-Final Score = Risk Score × Confidence (0-1)
-```
-
-### CLI Report Structure
-
-1. **Header** — Scan metadata (target, scan ID, timestamp)
-2. **Summary** — Raw → deduped → severity breakdown
-3. **Executive Summary** — Plain-English overview for stakeholders
-4. **Critical Findings** — Detailed cards with code, explanation, fix
-5. **Medium Findings** — One-line summary per finding
-6. **Low Findings** — Count only
-7. **Footer** — Duration and deduplication stats
+- If a command is not recognized, install Python or Node.js, then close and reopen PowerShell.
+- If the page cannot connect, make sure both the backend and frontend are running in their own PowerShell windows.
+- If port 8000 or 5173 is already in use, close the other app using that port and try again.

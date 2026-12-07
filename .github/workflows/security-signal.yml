@@ -1,0 +1,38 @@
+name: Security Signal Engine
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  source-security:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security-signal-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: security-signal-engine/pyproject.toml
+      - name: Install engine and Semgrep
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . semgrep
+      - name: Scan source code
+        run: >-
+          sse scan --path . --no-llm --quiet
+          --output sarif --output-file findings.sarif --fail-on high
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('security-signal-engine/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: security-signal-engine/findings.sarif

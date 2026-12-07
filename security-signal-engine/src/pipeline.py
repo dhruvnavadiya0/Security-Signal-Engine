@@ -29,9 +29,13 @@ from src.models.schemas import (
     ScanSummary,
 )
 from src.normalization.engine import NormalizationEngine
-from src.scanners.orchestrator import ScannerOrchestrator
+from src.scanners.orchestrator import ScannerOrchestrator, is_openapi_target, is_url_target
 from src.scanners.false_positive_filter import FalsePositiveFilter
 from src.scoring.engine import RiskScoringEngine
+from src.scoring.owasp_mapper import (
+    generate_coverage_gaps,
+    generate_owasp_coverage_summary,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +140,19 @@ class ScanPipeline:
         )
         _progress("LLM Intelligence", "done")
 
+        # ── Stage 5.5: OWASP Coverage Analysis ─────────────
+        _progress("OWASP Coverage Analysis")
+        owasp_coverage = generate_owasp_coverage_summary(enriched)
+        has_live = is_url_target(target)
+        coverage_gaps = generate_coverage_gaps(
+            enriched,
+            has_source_code=not has_live and not is_openapi_target(target),
+            has_live_target=has_live,
+            has_multiple_accounts=False,  # Conservative default; cannot auto-detect
+            has_api_spec=is_openapi_target(target),
+        )
+        _progress("OWASP Coverage Analysis", "done")
+
         # ── Stage 6: Report Assembly ────────────────────────
         _progress("Report Generation")
 
@@ -164,6 +181,8 @@ class ScanPipeline:
             scan_duration_ms=duration_ms,
             scanners_used=scanners_used,
             scanner_versions=scanner_versions,
+            coverage_gaps=coverage_gaps,
+            owasp_coverage=owasp_coverage,
         )
 
         # ── Generate PDF report ─────────────────────────────

@@ -68,6 +68,10 @@ def _result(finding: EnrichedFinding) -> dict:
                 "sources": finding.sources,
                 "attack_path": finding.attack_path,
                 "next_test": finding.next_test,
+                "verification_status": finding.verification_status,
+                "verification_evidence": finding.verification_evidence,
+                "owasp_category": finding.owasp_category,
+                "owasp_coverage": finding.owasp_coverage,
             }
         },
     }

@@ -21,7 +21,13 @@ from rich.text import Text
 from rich import box
 
 from src.llm.fallback import get_fallback_analysis
-from src.models.schemas import EnrichedFinding, RiskCategory, ScanReport
+from src.models.schemas import (
+    CoverageGap,
+    EnrichedFinding,
+    OWASPCoverageSummary,
+    RiskCategory,
+    ScanReport,
+)
 
 console = Console()
 
@@ -72,6 +78,26 @@ def _format_finding_detail(finding: EnrichedFinding) -> Panel:
         content.append(f"  |  CWE: {finding.cwe_id}", style="dim")
     if finding.sources:
         content.append(f"  |  Sources: {', '.join(finding.sources)}", style="dim")
+    content.append("\n")
+
+    # Verification status badge (from skills: every finding must be cross-checkable)
+    _VERIFICATION_STYLES = {
+        "PROVEN": ("bold green", "✅"),
+        "SUSPECTED": ("bold yellow", "⚠️"),
+        "UNCONFIRMED": ("bold red", "❓"),
+    }
+    v_style, v_icon = _VERIFICATION_STYLES.get(
+        finding.verification_status, ("dim", "❓")
+    )
+    content.append(f"   Verification: ", style="dim")
+    content.append(f"{v_icon} {finding.verification_status}", style=v_style)
+
+    # OWASP Top 10:2025 category (from owasp-top-10-testing skill)
+    if finding.owasp_category:
+        content.append(f"  |  OWASP: {finding.owasp_category}", style="cyan")
+        if finding.owasp_coverage:
+            content.append(f" ({finding.owasp_coverage})", style="dim")
+
     content.append("\n\n")
 
     # Description
@@ -257,11 +283,76 @@ def print_cli_report(report: ScanReport) -> None:
     if not report.findings:
         console.print(
             Panel(
-                "✅ No security findings detected. Great work!",
+                "✅ No security findings detected. Great work!\n"
+                "[dim]Note: check the coverage gaps below — this does NOT mean "
+                "the application is fully secure.[/]",
                 border_style="green",
                 expand=True,
             )
         )
+        console.print()
+
+    # ── Coverage Gaps & Honest Assessment ────────────────────
+    if report.coverage_gaps:
+        console.print(
+            f"  [bold blue]━━━ COVERAGE GAPS & HONEST ASSESSMENT ━━━[/]"
+        )
+        console.print(
+            "  [dim]The following areas were NOT fully tested. An empty result "
+            "is NOT a clean bill of health.[/]"
+        )
+        console.print()
+
+        for gap in report.coverage_gaps:
+            _GAP_ICONS = {
+                "NOT_TESTED": "🚫",
+                "PARTIAL": "⚠️",
+                "REQUIRES_MANUAL_REVIEW": "👁️",
+            }
+            icon = _GAP_ICONS.get(gap.status, "❓")
+            status_style = {
+                "NOT_TESTED": "bold red",
+                "PARTIAL": "bold yellow",
+                "REQUIRES_MANUAL_REVIEW": "bold cyan",
+            }.get(gap.status, "dim")
+
+            console.print(f"  {icon} [{status_style}]{gap.status}[/] — {gap.category}")
+            console.print(f"      [dim]{gap.reason}[/]")
+            if gap.recommendation:
+                console.print(f"      [cyan]→ {gap.recommendation}[/]")
+            console.print()
+
+    # ── OWASP Top 10:2025 Coverage Summary ───────────────────
+    if report.owasp_coverage:
+        owasp_table = Table(
+            title="OWASP Top 10:2025 Coverage",
+            box=box.ROUNDED,
+            show_lines=True,
+            expand=True,
+        )
+        owasp_table.add_column("Category", style="bold")
+        owasp_table.add_column("Coverage", justify="center")
+        owasp_table.add_column("Findings", justify="center")
+        owasp_table.add_column("Notes", style="dim")
+
+        for entry in report.owasp_coverage:
+            coverage_style = {
+                "Strong": "green",
+                "Partial": "yellow",
+                "Not testable": "red",
+            }
+            # Determine the base coverage word for styling
+            base_coverage = entry.coverage.split(" (")[0]
+            c_style = coverage_style.get(base_coverage, "dim")
+
+            owasp_table.add_row(
+                f"{entry.category_id} {entry.category_name}",
+                Text(entry.coverage, style=c_style),
+                str(entry.findings_count),
+                entry.notes[:80] + ("…" if len(entry.notes) > 80 else ""),
+            )
+
+        console.print(owasp_table)
         console.print()
 
     # ── PDF report path ─────────────────────────────────────

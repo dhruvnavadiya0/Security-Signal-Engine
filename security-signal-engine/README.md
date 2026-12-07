@@ -32,6 +32,21 @@ The engine is designed to seamlessly run and coordinate multiple security scanne
 
 The URL scanner also discovers common OpenAPI and Swagger documents, parses their operations, and reports API-specific review signals such as operations without declared security requirements and state-changing APIs without global security. These checks are intentionally passive; active probes should only be run against systems you own or are authorized to test.
 
+### Scan a checked-in API contract
+
+OpenAPI and Swagger JSON/YAML files can be scanned directly, without starting the API or making network requests. The analyzer checks the contract for operations that do not declare security requirements and state-changing operations without a global security scheme. These are review signals from the specification; they do not prove that the implementation is unauthenticated or vulnerable.
+
+```bash
+sse scan --path ./openapi.yaml --output json --output-file api-review.json
+# The same target is accepted by POST /api/v1/scan as {"target":"/path/to/openapi.yaml"}.
+```
+
+For authorization testing such as BOLA/IDOR or role bypass, provide authorized test accounts and validate behavior against a staging deployment. The engine does not infer test credentials or claim a schema-only signal is an exploit proof.
+
+### GitHub Actions
+
+The repository includes `.github/workflows/security-signal.yml`. It runs the engine's source scan on pull requests and pushes to `main`/`master`, fails on high or critical findings, and uploads SARIF to GitHub Code Scanning. Repository owners can adjust the gate with the workflow's `--fail-on` setting.
+
 ## 🚀 Quick Start
 
 ```bash
